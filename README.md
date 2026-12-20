@@ -6,6 +6,10 @@
 
 **Стек:** Python 3.10+, Django 4.2, Django REST Framework, PostgreSQL, React 18, Redux Toolkit, React Router, Webpack 5, WhiteNoise, Gunicorn, Nginx.
 
+**Развёрнутое приложение:** http://212.193.191.129
+
+**Репозиторий:** https://github.com/Alexandr-VA/my-cloud
+
 ---
 
 ## 1. Структура проекта
@@ -114,6 +118,13 @@ DB_PORT=5432
 STORAGE_ROOT=/abs/path/to/my-cloud/backend/storage_data
 ```
 
+Для генерации SECRET_KEY:
+
+```
+bash
+python -c "import secrets; print(secrets.token_urlsafe(50))"
+```
+
 Создайте БД и пользователя PostgreSQL:
 
 ```
@@ -210,11 +221,11 @@ sudo apt install -y python3-venv python3-pip postgresql nginx git nodejs npm
 bash
 sudo mkdir -p /var/www/my-cloud
 sudo chown $USER:$USER /var/www/my-cloud
-git clone <URL_РЕПОЗИТОРИЯ> /var/www/my-cloud
+git clone https://github.com/Alexandr-VA/my-cloud.git /var/www/my-cloud
 cd /var/www/my-cloud
 ```
 
-### 4.3. Бэкенд
+## 4.3. Бэкенд
 
 ```
 bash
@@ -226,18 +237,29 @@ pip install -r requirements.txt
 
 Создайте `.env`:
 
-```env
+```
+env
 SECRET_KEY=<сгенерируйте: python -c "import secrets; print(secrets.token_urlsafe(50))">
 DEBUG=False
-ALLOWED_HOSTS=your-domain.ru,www.your-domain.ru
+ALLOWED_HOSTS=212.193.191.129
 
 DB_NAME=mycloud
 DB_USER=mycloud_user
-DB_PASSWORD=<пароль>
+DB_PASSWORD=<ваш_пароль>
 DB_HOST=127.0.0.1
 DB_PORT=5432
 
 STORAGE_ROOT=/var/www/my-cloud/backend/storage_data
+```
+Создайте БД и пользователя PostgreSQL:
+
+```
+sql
+CREATE DATABASE mycloud;
+CREATE USER mycloud_user WITH PASSWORD '<ваш_пароль>';
+ALTER USER mycloud_user CREATEDB;
+GRANT ALL PRIVILEGES ON DATABASE mycloud TO mycloud_user;
+ALTER DATABASE mycloud OWNER TO mycloud_user;
 ```
 
 Создайте папку хранилища:
@@ -262,13 +284,13 @@ bash
 cd /var/www/my-cloud/frontend
 npm install
 npm run build
-cd ../backend
+cd /var/www/my-cloud/backend
 python manage.py collectstatic --noinput
 ```
 
 ### 4.5. Настройки prod.py
 
-В `backend/config/settings/prod.py` замените заглушку домена:
+В backend/config/settings/prod.py для работы по IP (без домена и HTTPS):
 
 ```
 python
@@ -277,20 +299,23 @@ CSRF_TRUSTED_ORIGINS = [
     'https://www.your-domain.ru',
 ]
 CORS_ALLOWED_ORIGINS = CSRF_TRUSTED_ORIGINS
-ALLOWED_HOSTS = ['your-domain.ru', 'www.your-domain.ru']
-```
+ALLOWED_HOSTS = ['your-domain.ru', 'www.your-domain.ru']DEBUG = False
+ALLOWED_HOSTS = ['212.193.191.129']
 
-Включите HTTPS-защиту:
+SECURE_SSL_REDIRECT = False
+SESSION_COOKIE_SECURE = False
+CSRF_COOKIE_SECURE = False
 
+MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedStaticFilesStorage'
+
+FRONTEND_DIST = BASE_DIR / 'frontend' / 'dist'
+TEMPLATES[0]['DIRS'] = [FRONTEND_DIST]
+
+CSRF_TRUSTED_ORIGINS = ['http://212.193.191.129']
+CORS_ALLOWED_ORIGINS = CSRF_TRUSTED_ORIGINS
 ```
-python
-SECURE_SSL_REDIRECT = True
-SESSION_COOKIE_SECURE = True
-CSRF_COOKIE_SECURE = True
-SECURE_HSTS_SECONDS = 31536000
-SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-SECURE_HSTS_PRELOAD = True
-```
+Важно: HTTPS-настройки (SECURE_SSL_REDIRECT = True, SESSION_COOKIE_SECURE = True, CSRF_COOKIE_SECURE = True, SECURE_HSTS_*) включаются только после получения SSL-сертификата и настройки HTTPS. При работе по HTTP они должны быть False, иначе сайт станет недоступен (редирект на https://, которого нет).
 
 ### 4.6. Gunicorn + systemd
 
@@ -303,14 +328,34 @@ Description=My Cloud Django
 After=network.target postgresql.service
 
 [Service]
+User=Alexander
+Group=www-data
+WorkingDirectory=/var/www/my-cloud/backend
+Environment="DJANGO_SETTINGS_MODULE=config.settings.prod"
+ExecStart=/var/www/my-cloud/backend/venv/bin/gunicorn \
+    --workers 2 \
+    --bind unix:/var/www/my-cloud/backend/mycloud.sock \
+    config.wsgi:application
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+Создайте сервис:
+
+```
+[Unit]
+Description=My Cloud Django
+After=network.target postgresql.service
+
+[Service]
 User=www-data
 Group=www-data
 WorkingDirectory=/var/www/my-cloud/backend
 Environment="DJANGO_SETTINGS_MODULE=config.settings.prod"
-RuntimeDirectory=mycloud
 ExecStart=/var/www/my-cloud/backend/venv/bin/gunicorn \
     --workers 2 \
-    --bind unix:/run/mycloud/mycloud.sock \
+    --bind unix:/var/www/my-cloud/backend/mycloud.sock \
     config.wsgi:application
 Restart=always
 
@@ -318,15 +363,17 @@ Restart=always
 WantedBy=multi-user.target
 ```
 
-`RuntimeDirectory=mycloud` заставляет systemd создавать каталог для сокета при каждом старте сервиса — `/run` очищается при перезагрузке, поэтому ручной `mkdir` там не нужен.
-
-Запустите сервис:
+Подготовьте права и запустите сервис:
 
 ```
 bash
+sudo chown -R Alexander:www-data /var/www/my-cloud/backend
+sudo chmod -R 775 /var/www/my-cloud/backend
 sudo systemctl daemon-reload
 sudo systemctl enable --now mycloud
+sudo systemctl status mycloud
 ```
+Ожидаемо: active (running).
 
 Примечание: если вы работаете под своим пользователем, а не под `www-data`, не выполняйте `chown -R www-data:www-data` на весь проект — иначе потеряете право записи (`git pull`, правка файлов). Достаточно отдать группе `www-data` права на `storage_data` и сокет.
 
@@ -338,7 +385,7 @@ sudo systemctl enable --now mycloud
 nginx
 server {
     listen 80;
-    server_name your-domain.ru www.your-domain.ru;
+    server_name 212.193.191.129;
 
     client_max_body_size 200M;
 
@@ -350,9 +397,16 @@ server {
         alias /var/www/my-cloud/backend/storage_data/;
     }
 
+    location /images/ {
+        alias /var/www/my-cloud/frontend/public/images/;
+    }
+
     location / {
-        include proxy_params;
-        proxy_pass http://unix:/run/mycloud/mycloud.sock;
+        proxy_pass http://unix:/var/www/my-cloud/backend/mycloud.sock;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
 ```
@@ -366,24 +420,44 @@ sudo nginx -t
 sudo systemctl reload nginx
 ```
 
-### 4.8. HTTPS
+### 4.8. HTTPS (опционально, после получения домена)
 
-Установите certbot и получите сертификат Let's Encrypt:
+Если у вас есть домен (например, mycloud.regru.cloud), направьте A-запись на 212.193.191.129, затем:
 
 ```
 bash
 sudo apt install -y certbot python3-certbot-nginx
-sudo certbot --nginx -d your-domain.ru -d www.your-domain.ru
+sudo certbot --nginx -d ваш-домен.ru -d www.ваш-домен.ru
 ```
 
-После получения сертификата убедитесь, что в `prod.py` включены `SECURE_SSL_REDIRECT` и `*_COOKIE_SECURE`.
+После получения сертификата обновите prod.py:
+
+```
+python
+ALLOWED_HOSTS = ['ваш-домен.ru', 'www.ваш-домен.ru']
+CSRF_TRUSTED_ORIGINS = ['https://ваш-домен.ru', 'https://www.ваш-домен.ru']
+CORS_ALLOWED_ORIGINS = CSRF_TRUSTED_ORIGINS
+
+SECURE_SSL_REDIRECT = True
+SESSION_COOKIE_SECURE = True
+CSRF_COOKIE_SECURE = True
+SECURE_HSTS_SECONDS = 31536000
+SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+SECURE_HSTS_PRELOAD = True
+```
+И перезапустите Gunicorn:
+```
+bash
+sudo systemctl restart mycloud
+```
 
 ### 4.9. Проверка
 
-- Откройте `https://your-domain.ru` — должен открыться React-интерфейс.
+- Откройте `http://212.193.191.129` — должен открыться React-интерфейс.
 - Войдите под суперпользователем, проверьте `/admin/`.
 - Загрузите/скачайте файл.
 - Проверьте публичную ссылку (откройте в инкогнито).
+- Убедитесь, что фоновые изображения загружаются (/images/welcome-bg.jpg и др.).
 
 ## 5. API (краткая справка)
 
@@ -450,6 +524,22 @@ python manage.py check
 bash
 python manage.py migrate
 ```
+
+Перезапуск приложения
+
+```
+bash
+sudo systemctl restart mycloud
+```
+
+Логи приложения
+
+```
+bash
+sudo journalctl -u mycloud -n 50 --no-pager
+```
+
+
 
 ## 8. Примечания для администратора
 
