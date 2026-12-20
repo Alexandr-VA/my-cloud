@@ -15,12 +15,19 @@ export const fetchUsersThunk = createAsyncThunk(
 
 export const deleteUserThunk = createAsyncThunk(
   'users/delete',
-  async (id, { rejectWithValue }) => {
+  async (id, { rejectWithValue, dispatch }) => {
     try {
       await usersApi.deleteUser(id);
       return id;
     } catch (e) {
+      // 404 — пользователь уже удалён (например, двойной клик)
+      if (e.response?.status === 404) {
+        return id;
+      }
       return rejectWithValue(e.response?.data || { detail: 'Ошибка удаления' });
+    } finally {
+      // Всегда перезагружаем список с сервера, даже если прокси вернул ошибку
+      dispatch(fetchUsersThunk());
     }
   }
 );

@@ -136,7 +136,8 @@ class TestUserManagement:
         assert regular_user.is_admin is True
 
     def test_admin_cannot_strip_superuser(self, admin_client, db):
-        """Нельзя снять права администратора с суперпользователя."""
+        """Нельзя снять права администратора с суперпользователя.
+        Для обычного админа суперпользователь скрыт — сервер отвечает 404."""
         superuser = User.objects.create_superuser(
             username='root2', email='root2@test.com', password='Root123!'
         )
@@ -144,7 +145,7 @@ class TestUserManagement:
             user_detail_url(superuser.id),
             {'is_admin': False}, format='json'
         )
-        assert resp.status_code == 403
+        assert resp.status_code == 404
         superuser.refresh_from_db()
         assert superuser.is_admin is True
 

@@ -29,9 +29,6 @@ module.exports = (env, argv) => {
             {
               loader: 'css-loader',
               options: {
-                // Отключаем проверку url() на этапе сборки.
-                // Это позволяет использовать абсолютные пути к картинкам
-                // из папки public/images (например, url('/images/welcome-bg.jpg')).
                 url: false,
               },
             },
@@ -55,6 +52,10 @@ module.exports = (env, argv) => {
           context: ['/api', '/admin', '/static', '/media'],
           target: 'http://127.0.0.1:8000',
           changeOrigin: true,
+          followRedirects: false,
+          headers: {
+            Connection: 'keep-alive',
+          },
         },
       ],
     },

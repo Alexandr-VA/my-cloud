@@ -71,14 +71,11 @@ class TestFileList:
         assert any(f['original_name'] == 'user_file.txt' for f in resp.data)
 
     def test_user_cannot_see_other_owner(self, user_client, admin_client, admin_user):
-        """Обычный пользователь игнорирует ?owner= и видит только свои файлы."""
+        """Обычный пользователь не может получить список файлов другого пользователя,
+        передав ?owner=<чужой_id> — сервер возвращает 403."""
         _upload(admin_client, 'admin_only.txt', b'x')
-        _upload(user_client, 'my_file.txt', b'y')
         resp = user_client.get(FILES_URL + f'?owner={admin_user.id}')
-        assert resp.status_code == 200
-        names = [f['original_name'] for f in resp.data]
-        assert 'my_file.txt' in names
-        assert 'admin_only.txt' not in names
+        assert resp.status_code == 403
 
 
 class TestFileDownload:
