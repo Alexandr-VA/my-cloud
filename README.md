@@ -67,21 +67,24 @@ my-cloud/
 
 ### 2.2. Клонирование
 
-```bash
+```
+bash
 git clone <URL_РЕПОЗИТОРИЯ>
 cd my-cloud
 ```
 
 ### 2.3. Бэкенд
 
-```bash
+```
+bash
 cd backend
 python -m venv venv
 ```
 
 **Linux/macOS:**
 
-```bash
+```
+bash
 source venv/bin/activate
 pip install -r requirements.txt
 pip install -r requirements-dev.txt
@@ -89,7 +92,8 @@ pip install -r requirements-dev.txt
 
 **Windows (PowerShell):**
 
-```powershell
+```
+powershell
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 pip install -r requirements-dev.txt
@@ -112,7 +116,8 @@ STORAGE_ROOT=/abs/path/to/my-cloud/backend/storage_data
 
 Создайте БД и пользователя PostgreSQL:
 
-```sql
+```
+sql
 CREATE DATABASE mycloud;
 CREATE USER mycloud_user WITH PASSWORD '<ваш_пароль>';
 ALTER USER mycloud_user CREATEDB;
@@ -122,7 +127,8 @@ ALTER DATABASE mycloud OWNER TO mycloud_user;
 
 Примените миграции и создайте администратора:
 
-```bash
+```
+bash
 python manage.py migrate
 python manage.py createsuperuser
 ```
@@ -131,13 +137,15 @@ python manage.py createsuperuser
 
 Запустите сервер:
 
-```bash
+```
+bash
 python manage.py runserver 0.0.0.0:8000
 ```
 
 ### 2.4. Фронтенд (dev-режим)
 
-```bash
+```
+bash
 cd ../frontend
 npm install
 npm start
@@ -147,7 +155,8 @@ npm start
 
 ### 2.5. Тесты
 
-```bash
+```
+bash
 cd backend
 pytest
 ```
@@ -158,21 +167,24 @@ pytest
 
 Соберите фронтенд:
 
-```bash
+```
+bash
 cd frontend
 npm run build
 ```
 
 Соберите статику Django:
 
-```bash
+```
+bash
 cd ../backend
 python manage.py collectstatic --noinput
 ```
 
 Запустите Django с production-настройками:
 
-```bash
+```
+bash
 python manage.py runserver 0.0.0.0:8000 --settings=config.settings.prod
 ```
 
@@ -184,7 +196,8 @@ python manage.py runserver 0.0.0.0:8000 --settings=config.settings.prod
 
 ### 4.1. Подготовка сервера
 
-```bash
+```
+bash
 sudo apt update
 sudo apt install -y python3-venv python3-pip postgresql nginx git nodejs npm
 ```
@@ -193,7 +206,8 @@ sudo apt install -y python3-venv python3-pip postgresql nginx git nodejs npm
 
 ### 4.2. Код проекта
 
-```bash
+```
+bash
 sudo mkdir -p /var/www/my-cloud
 sudo chown $USER:$USER /var/www/my-cloud
 git clone <URL_РЕПОЗИТОРИЯ> /var/www/my-cloud
@@ -202,7 +216,8 @@ cd /var/www/my-cloud
 
 ### 4.3. Бэкенд
 
-```bash
+```
+bash
 cd backend
 python3 -m venv venv
 source venv/bin/activate
@@ -227,20 +242,23 @@ STORAGE_ROOT=/var/www/my-cloud/backend/storage_data
 
 Создайте папку хранилища:
 
-```bash
+```
+bash
 mkdir -p /var/www/my-cloud/backend/storage_data
 ```
 
 Миграции и суперпользователь:
 
-```bash
+```
+bash
 python manage.py migrate
 python manage.py createsuperuser
 ```
 
 ### 4.4. Фронтенд
 
-```bash
+```
+bash
 cd /var/www/my-cloud/frontend
 npm install
 npm run build
@@ -252,7 +270,8 @@ python manage.py collectstatic --noinput
 
 В `backend/config/settings/prod.py` замените заглушку домена:
 
-```python
+```
+python
 CSRF_TRUSTED_ORIGINS = [
     'https://your-domain.ru',
     'https://www.your-domain.ru',
@@ -263,7 +282,8 @@ ALLOWED_HOSTS = ['your-domain.ru', 'www.your-domain.ru']
 
 Включите HTTPS-защиту:
 
-```python
+```
+python
 SECURE_SSL_REDIRECT = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
@@ -276,7 +296,8 @@ SECURE_HSTS_PRELOAD = True
 
 Создайте файл `/etc/systemd/system/mycloud.service`:
 
-```ini
+```
+ini
 [Unit]
 Description=My Cloud Django
 After=network.target postgresql.service
@@ -301,7 +322,8 @@ WantedBy=multi-user.target
 
 Запустите сервис:
 
-```bash
+```
+bash
 sudo systemctl daemon-reload
 sudo systemctl enable --now mycloud
 ```
@@ -312,7 +334,8 @@ sudo systemctl enable --now mycloud
 
 Создайте `/etc/nginx/sites-available/mycloud`:
 
-```nginx
+```
+nginx
 server {
     listen 80;
     server_name your-domain.ru www.your-domain.ru;
@@ -336,7 +359,8 @@ server {
 
 Активируйте конфиг и перезапустите Nginx:
 
-```bash
+```
+bash
 sudo ln -s /etc/nginx/sites-available/mycloud /etc/nginx/sites-enabled/
 sudo nginx -t
 sudo systemctl reload nginx
@@ -346,7 +370,8 @@ sudo systemctl reload nginx
 
 Установите certbot и получите сертификат Let's Encrypt:
 
-```bash
+```
+bash
 sudo apt install -y certbot python3-certbot-nginx
 sudo certbot --nginx -d your-domain.ru -d www.your-domain.ru
 ```
@@ -393,31 +418,36 @@ sudo certbot --nginx -d your-domain.ru -d www.your-domain.ru
 
 Запуск тестов:
 
-```bash
+```
+bash
 cd backend && pytest
 ```
 
 Сборка фронтенда:
 
-```bash
+```
+bash
 cd frontend && npm run build
 ```
 
 Сборка статики Django:
 
-```bash
+```
+bash
 cd backend && python manage.py collectstatic --noinput
 ```
 
 Проверка Django:
 
-```bash
+```
+bash
 python manage.py check
 ```
 
 Применение миграций:
 
-```bash
+```
+bash
 python manage.py migrate
 ```
 
